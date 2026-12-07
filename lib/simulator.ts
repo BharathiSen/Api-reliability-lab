@@ -227,7 +227,7 @@ async function executeSingleProbe(
   const started = Date.now();
   const headers: Record<string, string> = {
     "User-Agent":
-      "API-Reliability-Lab/1.0 (+https://arp-cgpt.vercel.app; probe)",
+      "API-Reliability-Lab/1.0 (+https://apireliabilitylab.vercel.app; probe)",
     Accept: "application/json,text/plain,*/*",
     ...options.headers,
   };

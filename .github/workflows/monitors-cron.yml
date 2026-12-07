@@ -1,7 +1,7 @@
 name: Scheduled monitors
 
 # Vercel Hobby cron jobs run at most once a day, so the 15-minute scheduler
-# tick lives here. Set repo secrets APP_URL (e.g. https://arp-cgpt.vercel.app)
+# tick lives here. Set repo secrets APP_URL (e.g. https://apireliabilitylab.vercel.app)
 # and CRON_SECRET (same value as the app's CRON_SECRET env var).
 on:
   schedule:

@@ -3,7 +3,7 @@
 **Probe any public API under concurrent load, watch results stream in live, monitor it on a schedule, and get an explained risk verdict — with the AI's verdict measured against deterministic rules.**
 
 [![CI](https://github.com/BharathiSen/ARP-cgpt/actions/workflows/ci.yml/badge.svg)](https://github.com/BharathiSen/ARP-cgpt/actions/workflows/ci.yml)
-**[🚀 Live demo](https://arp-cgpt.vercel.app/)** · [Architecture](docs/ARCHITECTURE.md) · [Load-test report](docs/loadtest/results.md) · [AI eval](docs/eval/risk-agreement.md)
+**[🚀 Live demo](https://apireliabilitylab.vercel.app/)** · [Architecture](docs/ARCHITECTURE.md) · [Load-test report](docs/loadtest/results.md) · [AI eval](docs/eval/risk-agreement.md)
 
 <p align="center">
   <img src="public/hero.png" alt="API Reliability Lab dashboard" width="100%" />
@@ -131,7 +131,7 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/c
 ## Deploying scheduled monitors
 
 1. Set `CRON_SECRET` in the app's environment (Vercel → Settings → Environment Variables).
-2. Add the repository secrets `APP_URL` (for example `https://arp-cgpt.vercel.app`) and `CRON_SECRET` with the same value.
+2. Add the repository secrets `APP_URL` (for example `https://apireliabilitylab.vercel.app`) and `CRON_SECRET` with the same value.
 3. `.github/workflows/monitors-cron.yml` then calls the tick every 15 minutes. Without the secrets it skips cleanly.
 
 ## Project structure

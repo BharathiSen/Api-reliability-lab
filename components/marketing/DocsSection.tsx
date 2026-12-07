@@ -5,7 +5,7 @@ import { Terminal, Copy, Check, Info, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 
-const DEMO_CURL = `curl -X POST https://arp-cgpt.vercel.app/api/simulate \\
+const DEMO_CURL = `curl -X POST https://apireliabilitylab.vercel.app/api/simulate \\
   -H "Authorization: Bearer YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"projectId":"YOUR_PROJECT_ID","endpoint":"https://httpbin.org/get","method":"GET","concurrency":5}'`;
@@ -128,7 +128,7 @@ export default function DocsSection() {
             <span style={{ color: "#4DEBFF" }}>curl</span>
             <span style={{ color: "#9AA6C4" }}> -X POST </span>
             <span style={{ color: "#fff" }}>
-              https://arp-cgpt.vercel.app/api/simulate \{"\n"}
+              https://apireliabilitylab.vercel.app/api/simulate \{"\n"}
             </span>
             {"  "}
             <span style={{ color: "#9AA6C4" }}>-H </span>
