@@ -1,22 +1,12 @@
 import * as Sentry from "@sentry/nextjs";
 
-const dsn =
-  process.env.NEXT_PUBLIC_SENTRY_DSN ||
-  "https://examplePublicKey@o0.ingest.sentry.io/0";
+const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
-const sentryBaseOptions = {
-  dsn,
-  tracesSampleRate: 1.0,
-  debug: false,
-};
-
+/** Sentry is opt-in: without a DSN nothing is initialised or sent. */
 export async function register() {
-  if (process.env.NEXT_RUNTIME === "nodejs") {
-    Sentry.init(sentryBaseOptions);
-  }
-
-  if (process.env.NEXT_RUNTIME === "edge") {
-    Sentry.init(sentryBaseOptions);
+  if (!dsn) return;
+  if (process.env.NEXT_RUNTIME === "nodejs" || process.env.NEXT_RUNTIME === "edge") {
+    Sentry.init({ dsn, tracesSampleRate: 0.1, debug: false });
   }
 }
 

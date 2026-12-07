@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { z } from "zod";
 import { callLLMSchema } from "@/lib/llm";
+import { resolveLLMConfig } from "@/lib/llmProvider";
 import { assertSafeHttpUrl } from "@/lib/urlSafety";
 import {
   computeLoadMetrics,
@@ -51,7 +52,11 @@ function clampScore(value: number) {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-function deriveRiskLevel(
+/**
+ * Deterministic rule-based risk level. Used as the no-API-key fallback and as
+ * the comparison side of the LLM-vs-rules agreement eval (lib/riskAgreement.ts).
+ */
+export function deriveRiskLevel(
   isFailed: boolean,
   statusCode: number,
   latency: number,
@@ -158,6 +163,53 @@ function buildFallbackAnalysis(params: {
   });
 }
 
+export const probeAnalysisSchema = z.object({
+  confidenceScore: z.number().min(0).max(100),
+  riskLevel: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]),
+  insights: z.array(z.string()).min(1),
+  recommendedActions: z.array(z.string()).min(1),
+  anomalies: z.array(z.string()),
+  reasoning: z.string().min(1),
+  signalsUsed: z.array(z.string()).min(1),
+});
+
+/** The exact production prompt — shared with scripts/eval-risk-agreement.ts so the eval measures what ships. */
+export function buildProbeAnalysisPrompt(ctx: {
+  endpoint: string;
+  method: string;
+  concurrency: number;
+  loadMetrics: LoadMetrics;
+  statusCode: number;
+  historicalAvgLatency: number;
+  contentType: string;
+  snippet: string;
+}): string {
+  return `Analyze the following API load probe for reliability.
+
+Return STRICT JSON with:
+- confidenceScore (0-100)
+- riskLevel (LOW/MEDIUM/HIGH/CRITICAL)
+- insights (list of key observations)
+- recommendedActions (actionable fixes)
+- anomalies (unexpected patterns or failures)
+
+Context:
+- Endpoint: ${ctx.endpoint}
+- Method: ${ctx.method}
+- Concurrency: ${ctx.concurrency}
+- Sample count: ${ctx.loadMetrics.sampleCount}
+- Error rate: ${ctx.loadMetrics.errorRatePercent}%
+- p50 latency: ${ctx.loadMetrics.p50Ms}ms
+- p95 latency: ${ctx.loadMetrics.p95Ms}ms
+- Avg latency: ${ctx.loadMetrics.avgMs}ms
+- Representative status code: ${ctx.statusCode}
+- Historical average latency: ${ctx.historicalAvgLatency.toFixed(2)}ms
+- Response content-type: ${ctx.contentType || "unknown"}
+- Response snippet: ${ctx.snippet || "N/A"}
+
+Focus on performance, failure patterns, and reliability risks.`;
+}
+
 type ProbeSample = {
   latencyMs: number;
   statusCode: number;
@@ -241,6 +293,7 @@ export async function runRealSimulation(
     headers?: unknown;
     body?: unknown;
   },
+  meta: { source?: "manual" | "scheduled"; monitorId?: string } = {},
 ): Promise<SimulationResult> {
   const safeEndpoint = await assertSafeHttpUrl(endpoint);
   const parsed = parseProbeOptions(rawOptions ?? {});
@@ -296,6 +349,14 @@ export async function runRealSimulation(
   const status = isFailed ? "FAILED" : "SUCCESS";
   const actualLatency = loadMetrics.avgMs;
 
+  const ruleRiskLevel = deriveRiskLevel(
+    isFailed,
+    representative.statusCode,
+    actualLatency,
+    loadMetrics.errorRatePercent,
+  );
+  let analysisSource: "llm" | "rules" = "rules";
+
   let aiInsights = buildFallbackAnalysis({
     isFailed,
     statusCode: representative.statusCode,
@@ -304,45 +365,21 @@ export async function runRealSimulation(
     loadMetrics,
   });
 
-  if (process.env.OPENAI_API_KEY) {
+  if (resolveLLMConfig()) {
     try {
-      const schema = z.object({
-        confidenceScore: z.number().min(0).max(100),
-        riskLevel: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]),
-        insights: z.array(z.string()).min(1),
-        recommendedActions: z.array(z.string()).min(1),
-        anomalies: z.array(z.string()),
-        reasoning: z.string().min(1),
-        signalsUsed: z.array(z.string()).min(1),
+      const schema = probeAnalysisSchema;
+      const prompt = buildProbeAnalysisPrompt({
+        endpoint: safeEndpoint,
+        method: options.method,
+        concurrency: options.concurrency,
+        loadMetrics,
+        statusCode: representative.statusCode,
+        historicalAvgLatency,
+        contentType: representative.contentType,
+        snippet: representative.snippet,
       });
 
-      const prompt = `Analyze the following API load probe for reliability.
-
-Return STRICT JSON with:
-- confidenceScore (0-100)
-- riskLevel (LOW/MEDIUM/HIGH/CRITICAL)
-- insights (list of key observations)
-- recommendedActions (actionable fixes)
-- anomalies (unexpected patterns or failures)
-
-Context:
-- Endpoint: ${safeEndpoint}
-- Method: ${options.method}
-- Concurrency: ${options.concurrency}
-- Sample count: ${loadMetrics.sampleCount}
-- Error rate: ${loadMetrics.errorRatePercent}%
-- p50 latency: ${loadMetrics.p50Ms}ms
-- p95 latency: ${loadMetrics.p95Ms}ms
-- Avg latency: ${loadMetrics.avgMs}ms
-- Representative status code: ${representative.statusCode}
-- Historical average latency: ${historicalAvgLatency.toFixed(2)}ms
-- Response content-type: ${representative.contentType || "unknown"}
-- Response snippet: ${representative.snippet || "N/A"}
-
-Focus on performance, failure patterns, and reliability risks.`;
-
       const object = await callLLMSchema({
-        model: "gpt-4o-mini",
         prompt,
         schema,
         cacheKey: `analysis:${safeEndpoint}:${options.method}:${options.concurrency}:${loadMetrics.p95Ms}:${loadMetrics.errorRatePercent}`,
@@ -354,8 +391,9 @@ Focus on performance, failure patterns, and reliability risks.`;
         ...object,
         loadMetrics,
       });
+      analysisSource = "llm";
     } catch (error) {
-      console.error("OpenAI Analysis Failed", error);
+      console.error("LLM analysis failed", error);
       aiInsights = buildFallbackAnalysis({
         isFailed,
         statusCode: representative.statusCode,
@@ -382,6 +420,10 @@ Focus on performance, failure patterns, and reliability risks.`;
       insights: aiInsights.insights,
       suggestions: aiInsights.recommendedActions,
       anomalies: aiInsights.anomalies,
+      ruleRiskLevel,
+      analysisSource,
+      source: meta.source ?? "manual",
+      monitorId: meta.monitorId,
     },
     select: {
       id: true,
@@ -440,7 +482,7 @@ export async function generateProjectReliabilitySummary(
     ],
   };
 
-  if (!process.env.OPENAI_API_KEY) return fallbackSummary;
+  if (!resolveLLMConfig()) return fallbackSummary;
 
   try {
     const recent = simulations.slice(-20).map((s) => ({
@@ -468,7 +510,6 @@ Dataset:
 ${JSON.stringify(recent)}`;
 
     const object = await callLLMSchema({
-      model: "gpt-4o-mini",
       prompt,
       schema,
       cacheKey: `project_summary:${recent.map((r) => r.endpoint).join("|")}`,

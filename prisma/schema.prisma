@@ -31,6 +31,7 @@ model Project {
   userId      String
   user        User         @relation(fields: [userId], references: [id])
   simulations Simulation[]
+  monitors    Monitor[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   @@unique([userId, name])
@@ -51,7 +52,40 @@ model Simulation {
   insights        Json?
   suggestions     Json?
   anomalies       Json?
+  /// What the deterministic rules said for the same metrics (kept for the LLM-vs-rules agreement eval).
+  ruleRiskLevel   String?
+  /// "llm" when OpenAI produced riskLevel, "rules" when the fallback did.
+  analysisSource  String?
+  /// "manual" (dashboard / API) or "scheduled" (monitor cron).
+  source          String   @default("manual")
+  monitorId       String?
+  monitor         Monitor? @relation(fields: [monitorId], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([monitorId, createdAt])
 }
 
-// Job queue removed in Tier 2 — probes run synchronously via SSE / POST /api/simulate.
+/// A scheduled probe: the cron endpoint runs it every intervalMinutes.
+model Monitor {
+  id              String       @id @default(cuid())
+  projectId       String
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  endpoint        String
+  method          String       @default("GET")
+  concurrency     Int          @default(1)
+  intervalMinutes Int
+  enabled         Boolean      @default(true)
+  nextRunAt       DateTime     @default(now())
+  lastRunAt       DateTime?
+  lastStatus      String?
+  /// Consecutive failed runs; used to back off and surface flapping endpoints.
+  consecutiveFailures Int      @default(0)
+  simulations     Simulation[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([projectId, endpoint, method])
+  @@index([enabled, nextRunAt])
+}
+

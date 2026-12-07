@@ -7,6 +7,7 @@ import type { NextRequest } from "next/server";
  * - Browser routes → redirect to /login
  * - API routes → JSON 401 (no redirect, so clients/tests see auth failure clearly)
  * - POST /api/simulate with Bearer key → allowed (API key auth happens in the route)
+ * - /api/cron/* is not matched here: it checks CRON_SECRET itself
  */
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -46,6 +47,8 @@ export const config = {
     "/api/simulations/:path*",
     "/api/user/:path*",
     "/api/metrics/:path*",
+    "/api/monitors/:path*",
+    "/api/eval/:path*",
     "/api/razorpay/:path*",
     "/api/upgrade",
   ],

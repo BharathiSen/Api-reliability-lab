@@ -1,9 +1,10 @@
 import * as Sentry from "@sentry/nextjs";
-Sentry.init({
-  dsn:
-    process.env.NEXT_PUBLIC_SENTRY_DSN ||
-    "https://examplePublicKey@o0.ingest.sentry.io/0",
-  tracesSampleRate: 1.0,
-  debug: false,
-});
+
+const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+
+// Opt-in: no DSN → Sentry stays off (no fake DSN, no 100% tracing).
+if (dsn) {
+  Sentry.init({ dsn, tracesSampleRate: 0.1, debug: false });
+}
+
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { redisClient } from "@/lib/redis";
 
+// Health must reflect the live process, never a build-time snapshot.
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const provider =
     redisClient.provider === "none"

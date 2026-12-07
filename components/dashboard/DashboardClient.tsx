@@ -11,6 +11,8 @@ import { ProbeRunnerPanel } from "./ProbeRunnerPanel";
 import { HistoryChartsPanel } from "./HistoryChartsPanel";
 import { AiSummaryPanel } from "./AiSummaryPanel";
 import { ApiKeyPanel } from "./ApiKeyPanel";
+import { MonitorsPanel } from "./MonitorsPanel";
+import { RiskAgreementPanel } from "./RiskAgreementPanel";
 import type {
   FetchProjectsOptions,
   HttpMethod,
@@ -936,6 +938,17 @@ export default function DashboardClient({
                       simulationCount={selectedProject.simulations.length}
                     />
                   )}
+
+                <MonitorsPanel
+                  projectId={selectedProject.id}
+                  endpoint={endpoint}
+                  method={method}
+                />
+
+                <RiskAgreementPanel
+                  projectId={selectedProject.id}
+                  refreshKey={selectedProject.simulations?.length ?? 0}
+                />
 
                 <HistoryChartsPanel
                   selectedProject={selectedProject}

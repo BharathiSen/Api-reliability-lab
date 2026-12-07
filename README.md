@@ -1,105 +1,155 @@
 # ⚡ API Reliability Lab
 
-**[🚀 Live demo](https://arp-cgpt.vercel.app/)**
+**Probe any public API under concurrent load, watch results stream in live, monitor it on a schedule, and get an explained risk verdict — with the AI's verdict measured against deterministic rules.**
+
+[![CI](https://github.com/BharathiSen/ARP-cgpt/actions/workflows/ci.yml/badge.svg)](https://github.com/BharathiSen/ARP-cgpt/actions/workflows/ci.yml)
+**[🚀 Live demo](https://arp-cgpt.vercel.app/)** · [Architecture](docs/ARCHITECTURE.md) · [Load-test report](docs/loadtest/results.md) · [AI eval](docs/eval/risk-agreement.md)
 
 <p align="center">
-  <img src="public/hero.png" alt="API Reliability Lab Platform Preview" width="100%" />
+  <img src="public/hero.png" alt="API Reliability Lab dashboard" width="100%" />
 </p>
 
-## What this project is (honest version)
+## At a glance
 
-**API Reliability Lab** is a full-stack SaaS demo that:
+| | |
+|---|---|
+| **What** | Multi-tenant SaaS: projects → probes (1–20 concurrent GET/POST) → live SSE stream → history, p50/p95/error % → risk analysis → scheduled monitoring |
+| **Stack** | Next.js 14 (App Router) · TypeScript · PostgreSQL + Prisma · Redis · NextAuth · Vercel AI SDK + Zod · Docker · GitHub Actions |
+| **Measured** | Rate limiter admitted **exactly 10 of 50** simultaneous requests (Free plan); **~37 ms** platform overhead per probe (p50); scheduler ran 3 due monitors in **0.4 s** with **0** double-runs on an overlapping tick ([details](#measured-performance)) |
+| **Security** | SSRF guard (DNS → public IPs only), tenant ownership checks, SHA-256-hashed API keys, auth middleware, constant-time cron secret |
+| **Quality** | 37 unit tests (Vitest) + 7 e2e smoke tests (Playwright) · lint, type-check and production build in CI |
 
-1. Lets you sign up and create projects
-2. Probes a **public** HTTP(S) endpoint (real `GET` request)
-3. Streams live progress into the dashboard with **Server-Sent Events (SSE)**
-4. Saves run history in **PostgreSQL**
-5. Returns **AI structured insights** (or a safe fallback if no OpenAI key)
-6. Supports **API keys**, rate limits (Free 10/min · Pro 100/min), Redis cache, Docker, and CI
+## Features
 
-It does **not** inject artificial failures or ship a CLI. It **does** support small concurrent probes (1–20) with p50/p95/error % and GET/POST + custom headers.
+- **Live probing:** fire up to 20 concurrent requests at a public endpoint and stream progress to the dashboard over **Server-Sent Events**. You get p50 / p95 / avg / max latency, error rate and status codes.
+- **Scheduled monitors:** re-probe an endpoint every 15 min, 1 h, 6 h or 24 h. The dashboard shows **7-day uptime, p95 and a latency sparkline**. Failing monitors back off automatically.
+- **Explained risk:** each run gets a risk level (LOW → CRITICAL) with insights and recommended actions. An LLM (`gpt-oss-120b` on Groq, or OpenAI `gpt-4o-mini`; Zod-validated JSON) produces it when a key is configured; deterministic rules do otherwise.
+- **AI vs rules agreement eval:** both verdicts are stored for every run. The dashboard reports how often they agree, with **Cohen's kappa** and a confusion matrix. This is reported as *agreement, not accuracy*, because no ground truth exists.
+- **Programmatic API:** `POST /api/simulate` with a Bearer API key (shown once, stored hashed).
+- **Plans and limits:** Free (10 req/min, 3 monitors) and Pro (100 req/min, 20 monitors, Razorpay-verified).
+- **Graceful degradation:** runs without Redis, an LLM key, email or payments; each one is optional.
 
-## Why it exists
+## Architecture
 
-APIs get slow or break. This app is a portfolio-ready way to measure that early: probe → stream → store → explain with AI.
-
-## Architecture (simple)
-
+```mermaid
+flowchart LR
+  B[Browser] --> MW[Auth middleware]
+  K[API client] --> SIM["/api/simulate"]
+  GH[GitHub Actions<br/>every 15 min] --> CRON["/api/cron/monitors"]
+  MW --> SSE["/api/simulate/stream<br/>(SSE)"]
+  MW --> MON["/api/monitors"]
+  MW --> EVAL["/api/eval/risk-agreement"]
+  SSE --> ENG[[Probe engine<br/>lib/simulator.ts]]
+  SIM --> ENG
+  CRON --> ENG
+  ENG -->|SSRF-checked| T[Target API]
+  ENG -.optional.-> AI[Groq / OpenAI]
+  ENG --> PG[(Postgres)]
+  SIM -.optional.-> R[(Redis)]
+  MON --> PG
+  EVAL --> PG
 ```
-Browser (dashboard)
-   │
-   ├─ Next.js pages (marketing + login + dashboard)
-   │
-   └─ API routes
-         ├─ Auth (NextAuth credentials + JWT)
-         ├─ Projects (Postgres via Prisma)
-         ├─ Simulate / SSE stream
-         │     ├─ ownership check (your project only)
-         │     ├─ SSRF URL safety (no localhost / private IPs)
-         │     ├─ fetch public endpoint
-         │     └─ AI analysis (Zod-shaped JSON)
-         └─ Redis (optional cache + rate limits)
-```
+
+Three entry points (dashboard, API key, scheduler) share **one probe engine**, so validation, SSRF protection and persistence live in one place. The full write-up covers sequence diagrams, the scheduler's claiming protocol, the data model, the threat model and design trade-offs: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+
+## Engineering highlights
+
+1. **Outbound fetches are an attack surface.** The app fetches user-supplied URLs, so `lib/urlSafety.ts` resolves DNS and rejects any private, loopback or link-local address. It also disables redirects, so a `302` can't bounce a request to `169.254.169.254`.
+2. **Overlap-safe scheduler without a queue.** Each cron tick claims due monitors with a conditional update (`WHERE id = ? AND nextRunAt = <value read>`). When two ticks overlap, only one wins each monitor. Claimed monitors then run in parallel within a bounded batch.
+3. **An honest LLM eval.** Training a model on labels the rules produced would only teach it to copy the rules. Instead, the app stores the LLM verdict and the rule verdict side by side and reports **chance-corrected agreement**. The offline script (`npm run eval:risk`) uses the *exact production prompt* on a fixed 48-scenario grid, so results are comparable after prompt changes.
+4. **Multi-tenancy by construction.** Every `projectId` and `monitorId` is resolved through the caller's user ID before use. API keys are stored as SHA-256 hashes, like passwords.
+5. **Measured, not claimed.** `npm run loadtest` reproduces every performance number in this README. While measuring, I found and fixed two bugs: the health endpoints were frozen at build time, and Sentry traced 100% of requests to a placeholder DSN.
+
+## Measured performance
+
+From [`docs/loadtest/results.md`](docs/loadtest/results.md): production build (`next start`) on a laptop (Ryzen 5 5600H, Windows) with local Postgres and Redis. The LLM was off, so no LLM latency is included.
+
+| Scenario | Result |
+|---|---|
+| Rate-limit burst: 50 simultaneous `POST /api/simulate` on one Free key | **10 admitted, 40 × `429`**: exactly the configured limit |
+| Platform overhead per probe (auth, ownership, SSRF DNS check, rate limit, DB write) | **37 ms p50** · 314 ms p95 |
+| End-to-end probe of `example.com`, p50 at 1 / 5 / 20 concurrent requests | 50 ms / 63 ms / 92 ms |
+| Scheduler tick with 3 due monitors | 3 ran in **400 ms**; an immediate second tick ran **0** (no double-runs) |
+| Server baseline: `GET /api/health`, 2,000 requests at concurrency 50 | 334 req/s · p95 239 ms · 0 errors |
+| Monitor cap: 4th monitor on the Free plan | `403` |
+
+These are single-machine numbers that show relative cost and correctness, not production capacity.
+
+## AI vs rules agreement
+
+- **In the app:** the *AI vs Rules Agreement* panel (`GET /api/eval/risk-agreement`) shows agreement %, Cohen's κ, within-one-level %, and harsher or softer counts with a 4×4 confusion matrix, all computed on your own runs.
+- **Offline:** `npm run eval:risk` runs the 48-scenario grid through the production prompt at temperature 0. It writes `docs/eval/risk-agreement.md` with the matrix and every disagreement listed.
+
+**Latest offline result** (Groq `openai/gpt-oss-120b`, 48 scenarios, [full report](docs/eval/risk-agreement.md)):
+
+| Exact agreement | Cohen's κ | Within one level | LLM softer / harsher |
+|---|---|---|---|
+| 31.3% | 0.125 (slight) | 100% | 31 / 2 |
+
+The gap is mostly one pattern: the rules called 28 scenarios `CRITICAL` and the model rated every one of them `HIGH`. The rules escalate any 5xx or timeout, even at a 10% error rate, and the prompt does not define the severity levels. The two never differed by more than one level.
 
 ## Tech stack
 
-- **Next.js 14** App Router, React 18, TypeScript
-- **PostgreSQL** + **Prisma**
-- **Redis** (Upstash REST and/or `REDIS_URL`)
-- **NextAuth** (credentials + JWT)
-- **Vercel AI SDK** + OpenAI (optional)
-- **Razorpay** (optional Pro upgrade)
-- **Resend**, **Sentry**, Docker, GitHub Actions
-
-## Challenges I solved
-
-1. **Live updates without WebSockets** — SSE streams probe progress on serverless-friendly hosting.
-2. **Predictable AI JSON** — Zod schemas keep risk levels / insights structured.
-3. **Security basics for a probe tool** — SSRF blocking + project ownership checks so users cannot hit private networks or write into someone else’s project.
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 14 App Router, React 18, TypeScript (strict builds) |
+| Data | PostgreSQL + Prisma (migrations checked in) |
+| Cache / limits | Redis: Upstash REST or `REDIS_URL`, with an in-memory fallback |
+| Auth | NextAuth credentials + JWT, custom `middleware.ts`, hashed API keys |
+| AI | Vercel AI SDK, Groq `openai/gpt-oss-120b` (default) or OpenAI `gpt-4o-mini`, Zod-structured output, Redis-cached |
+| UI | Tailwind, Recharts, Framer Motion |
+| Ops | Docker (standalone output), Docker Compose, GitHub Actions (CI + scheduler), Sentry (opt-in), Resend, Razorpay |
+| Tests | Vitest (unit), Playwright (e2e smoke), a dependency-free load-test script |
 
 ## Run locally
 
 ```bash
-# 1. Install
 npm install
-
-# 2. Env file
-cp .env.example .env.local
-# edit DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL
-
-# 3. Database (+ Redis optional)
-docker-compose up -d
-npx prisma generate
-npx prisma db push
-
-# 4. Dev server
-npm run dev
+cp .env.example .env.local        # set DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL
+docker compose up -d postgres redis
+npx prisma migrate deploy
+npm run dev                       # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) → Sign up → Dashboard → keep the default `https://httpbin.org/get` → Run.
+Sign up, create a project and run a probe against the default `https://httpbin.org/get`. Then click **Monitor this endpoint**.
 
-### Useful scripts
+To trigger the scheduler locally, set `CRON_SECRET` in `.env.local` and run:
+
+```bash
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/monitors
+```
 
 | Command | What it does |
-|---------|----------------|
-| `npm run dev` | Local app |
-| `npm run build` | Production build |
-| `npm run test` | Unit tests (SSRF, ownership helper, auth helpers) |
-| `npm run lint` | ESLint |
+|---|---|
+| `npm run dev` / `build` / `start` | Develop, build, serve |
+| `npm test` | 37 unit tests (SSRF, ownership, auth, probe options, API keys, scheduling, agreement metrics, LLM provider selection) |
+| `npm run test:e2e` | Playwright smoke tests |
+| `npm run lint` · `npx tsc --noEmit` | Lint and type-check |
+| `npm run loadtest` | Load test against a running server; writes `docs/loadtest/results.*` |
+| `npm run eval:risk` | LLM-vs-rules agreement on the scenario grid (needs `GROQ_API_KEY` or `OPENAI_API_KEY`) |
 
-## Plans
+## Deploying scheduled monitors
 
-| Plan | Access | Rate limit |
-|------|--------|------------|
-| Free | Full dashboard | 10 requests / minute |
-| Pro | Same features | 100 requests / minute via verified Razorpay |
+1. Set `CRON_SECRET` in the app's environment (Vercel → Settings → Environment Variables).
+2. Add the repository secrets `APP_URL` (for example `https://arp-cgpt.vercel.app`) and `CRON_SECRET` with the same value.
+3. `.github/workflows/monitors-cron.yml` then calls the tick every 15 minutes. Without the secrets it skips cleanly.
 
-There is **no** fake “Pay Securely” unlock. `/api/upgrade` is disabled on purpose.
+## Project structure
 
-## Security notes for reviewers
+```
+app/            pages (marketing, login, dashboard) + API route handlers
+components/     dashboard panels, marketing sections, layout
+lib/            probe engine, SSRF guard, scheduling, agreement metrics, auth, Redis, rate limits (+ unit tests)
+prisma/         schema + migrations
+e2e/            Playwright smoke tests
+scripts/        load test, offline AI eval
+docs/           architecture, load-test report, AI eval
+```
 
-- Endpoints must be `http`/`https` and resolve to public IPs
-- Simulations require the `projectId` to belong to the current user
-- Admin emails come from `ADMIN_EMAIL` / `ADMIN_EMAILS` or `User.isAdmin` in the DB — not hardcoded addresses
-- API keys are **hashed** (SHA-256); the full key is shown only once at generation
-- `middleware.ts` guards dashboard + private APIs; metrics require a session
+## Honest scope
+
+- This is a **probe and monitoring** tool, not a chaos or fault-injection tool and not a large-scale load generator. Concurrency is capped at 20 per run.
+- Monitoring granularity is 15 minutes, set by the GitHub Actions scheduler.
+- The AI eval measures **agreement between two raters**. It makes no claim that either rater is correct.
+
+**Next up:** OAuth sign-in, alerting when a monitor goes down (email/webhook), and history pagination.

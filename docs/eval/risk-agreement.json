@@ -1,0 +1,281 @@
+{
+  "generatedAt": "2026-12-07T14:29:49.518Z",
+  "model": "openai/gpt-oss-120b",
+  "report": {
+    "n": 48,
+    "agreements": 15,
+    "agreementPercent": 31.3,
+    "cohensKappa": 0.125,
+    "withinOnePercent": 100,
+    "llmMoreSevere": 2,
+    "llmLessSevere": 31,
+    "confusion": [
+      [
+        4,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        2,
+        1,
+        0
+      ],
+      [
+        0,
+        3,
+        9,
+        0
+      ],
+      [
+        0,
+        0,
+        28,
+        0
+      ]
+    ]
+  },
+  "rows": [
+    {
+      "scenario": "200 OK · p95≈1100ms · N=1",
+      "rules": "MEDIUM",
+      "llm": "MEDIUM"
+    },
+    {
+      "scenario": "200 OK · p95≈1100ms · N=10",
+      "rules": "MEDIUM",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "200 OK · p95≈1600ms · N=1",
+      "rules": "HIGH",
+      "llm": "MEDIUM"
+    },
+    {
+      "scenario": "200 OK · p95≈1600ms · N=10",
+      "rules": "HIGH",
+      "llm": "MEDIUM"
+    },
+    {
+      "scenario": "200 OK · p95≈3000ms · N=1",
+      "rules": "HIGH",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "200 OK · p95≈3000ms · N=10",
+      "rules": "HIGH",
+      "llm": "MEDIUM"
+    },
+    {
+      "scenario": "200 OK · p95≈350ms · N=1",
+      "rules": "LOW",
+      "llm": "LOW"
+    },
+    {
+      "scenario": "200 OK · p95≈350ms · N=10",
+      "rules": "LOW",
+      "llm": "LOW"
+    },
+    {
+      "scenario": "200 OK · p95≈700ms · N=1",
+      "rules": "MEDIUM",
+      "llm": "MEDIUM"
+    },
+    {
+      "scenario": "200 OK · p95≈700ms · N=10",
+      "rules": "LOW",
+      "llm": "MEDIUM"
+    },
+    {
+      "scenario": "200 OK · p95≈80ms · N=1",
+      "rules": "LOW",
+      "llm": "LOW"
+    },
+    {
+      "scenario": "200 OK · p95≈80ms · N=10",
+      "rules": "LOW",
+      "llm": "LOW"
+    },
+    {
+      "scenario": "404 · 10% errors · p95≈1500ms · N=10",
+      "rules": "HIGH",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "404 · 10% errors · p95≈200ms · N=10",
+      "rules": "HIGH",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "404 · 30% errors · p95≈1500ms · N=10",
+      "rules": "HIGH",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "404 · 30% errors · p95≈200ms · N=10",
+      "rules": "HIGH",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "404 · 60% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "404 · 60% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "408 · 10% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "408 · 10% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "408 · 30% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "408 · 30% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "408 · 60% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "408 · 60% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "429 · 10% errors · p95≈1500ms · N=10",
+      "rules": "HIGH",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "429 · 10% errors · p95≈200ms · N=10",
+      "rules": "HIGH",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "429 · 30% errors · p95≈1500ms · N=10",
+      "rules": "HIGH",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "429 · 30% errors · p95≈200ms · N=10",
+      "rules": "HIGH",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "429 · 60% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "429 · 60% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "500 · 10% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "500 · 10% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "500 · 30% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "500 · 30% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "500 · 60% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "500 · 60% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "502 · 10% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "502 · 10% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "502 · 30% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "502 · 30% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "502 · 60% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "502 · 60% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "503 · 10% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "503 · 10% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "503 · 30% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "503 · 30% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "503 · 60% errors · p95≈1500ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    },
+    {
+      "scenario": "503 · 60% errors · p95≈200ms · N=10",
+      "rules": "CRITICAL",
+      "llm": "HIGH"
+    }
+  ]
+}

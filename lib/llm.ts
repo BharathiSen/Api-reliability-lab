@@ -1,11 +1,10 @@
 import { generateObject } from "ai";
-import { openai } from "@ai-sdk/openai";
 import { z, ZodTypeAny } from "zod";
 import crypto from "crypto";
 import { redisClient } from "./redis";
+import { languageModel, providerOptions, resolveLLMConfig } from "./llmProvider";
 
 type CallLLMOpts = {
-  model?: string;
   prompt: string;
   schema: ZodTypeAny;
   cacheKey?: string; // optional explicit cache key
@@ -15,7 +14,8 @@ type CallLLMOpts = {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function callLLMSchema<T = any>(opts: CallLLMOpts): Promise<T> {
-  const model = opts.model ?? "gpt-4o-mini";
+  const config = resolveLLMConfig();
+  if (!config) throw new Error("No LLM API key configured");
   const schema = opts.schema;
   const ttl = opts.ttlSeconds ?? 60 * 5;
   const maxRetries = opts.maxRetries ?? 2;
@@ -26,7 +26,7 @@ export async function callLLMSchema<T = any>(opts: CallLLMOpts): Promise<T> {
     .digest("hex")
     .slice(0, 24);
 
-  const cacheKey = opts.cacheKey ?? `llm:v1:${model}:p:${promptHash}`;
+  const cacheKey = opts.cacheKey ?? `llm:v1:${config.modelId}:p:${promptHash}`;
 
   if (redisClient.isAvailable) {
     try {
@@ -41,7 +41,8 @@ export async function callLLMSchema<T = any>(opts: CallLLMOpts): Promise<T> {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       const { object } = await generateObject({
-        model: openai(model),
+        model: languageModel(config),
+        providerOptions,
         schema,
         prompt: opts.prompt,
       });

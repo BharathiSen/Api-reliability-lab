@@ -21,6 +21,18 @@ test.describe("smoke", () => {
     expect(res.status()).toBe(401);
   });
 
+  test("monitor and eval APIs require a session", async ({ request }) => {
+    expect((await request.get("/api/monitors?projectId=x")).status()).toBe(401);
+    expect((await request.get("/api/eval/risk-agreement")).status()).toBe(401);
+  });
+
+  test("cron tick rejects calls without the secret", async ({ request }) => {
+    const res = await request.post("/api/cron/monitors", {
+      headers: { authorization: "Bearer wrong-secret" },
+    });
+    expect(res.status()).toBe(401);
+  });
+
   test("health endpoint stays public", async ({ request }) => {
     const res = await request.get("/api/health");
     expect(res.ok()).toBeTruthy();
