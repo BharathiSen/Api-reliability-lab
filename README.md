@@ -2,7 +2,7 @@
 
 **Probe any public API under concurrent load, watch results stream in live, monitor it on a schedule, and get an explained risk verdict — with the AI's verdict measured against deterministic rules.**
 
-[![CI](https://github.com/BharathiSen/ARP-cgpt/actions/workflows/ci.yml/badge.svg)](https://github.com/BharathiSen/ARP-cgpt/actions/workflows/ci.yml)
+[![CI](https://github.com/BharathiSen/Api-reliability-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/BharathiSen/Api-reliability-lab/actions/workflows/ci.yml)
 **[🚀 Live demo](https://apireliabilitylab.vercel.app/)** · [Architecture](docs/ARCHITECTURE.md) · [Load-test report](docs/loadtest/results.md) · [AI eval](docs/eval/risk-agreement.md)
 
 <p align="center">
@@ -17,7 +17,7 @@
 | **Stack** | Next.js 14 (App Router) · TypeScript · PostgreSQL + Prisma · Redis · NextAuth · Vercel AI SDK + Zod · Docker · GitHub Actions |
 | **Measured** | Rate limiter admitted **exactly 10 of 50** simultaneous requests (Free plan); **~37 ms** platform overhead per probe (p50); scheduler ran 3 due monitors in **0.4 s** with **0** double-runs on an overlapping tick ([details](#measured-performance)) |
 | **Security** | SSRF guard (DNS → public IPs only), tenant ownership checks, SHA-256-hashed API keys, auth middleware, constant-time cron secret |
-| **Quality** | 37 unit tests (Vitest) + 7 e2e smoke tests (Playwright) · lint, type-check and production build in CI |
+| **Quality** | 39 unit tests (Vitest) + 7 e2e smoke tests (Playwright) · lint, type-check and production build in CI |
 
 ## Features
 
@@ -122,7 +122,7 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/c
 | Command | What it does |
 |---|---|
 | `npm run dev` / `build` / `start` | Develop, build, serve |
-| `npm test` | 37 unit tests (SSRF, ownership, auth, probe options, API keys, scheduling, agreement metrics, LLM provider selection) |
+| `npm test` | 39 unit tests (SSRF, ownership, auth, probe options, API keys, scheduling, agreement metrics, LLM provider selection) |
 | `npm run test:e2e` | Playwright smoke tests |
 | `npm run lint` · `npx tsc --noEmit` | Lint and type-check |
 | `npm run loadtest` | Load test against a running server; writes `docs/loadtest/results.*` |

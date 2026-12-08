@@ -24,7 +24,7 @@ export async function GET() {
   if (redisClient.isAvailable) {
     const startedAt = Date.now();
     try {
-      await redisClient.get("__redis_health_probe__");
+      await redisClient.ping();
       connected = true;
       latency = Date.now() - startedAt;
     } catch {

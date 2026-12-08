@@ -22,7 +22,7 @@ export async function GET() {
 
   const startedAt = Date.now();
   try {
-    await redisClient.get("__redis_health_probe__");
+    await redisClient.ping();
     const latency = Date.now() - startedAt;
 
     return NextResponse.json({
