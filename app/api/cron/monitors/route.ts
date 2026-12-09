@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "crypto";
+import { isCronAuthorized } from "@/lib/cronAuth";
 import prisma from "@/lib/prisma";
 import { runRealSimulation } from "@/lib/simulator";
 import {
@@ -11,20 +11,15 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Scheduler tick. Called every 15 min by .github/workflows/monitors-cron.yml
- * (Vercel Hobby crons only run daily) with `Authorization: Bearer $CRON_SECRET`.
+ * Scheduler tick. Called every 15 min by cron-job.org (GitHub Actions schedules
+ * fire hours late; Vercel Hobby crons only daily), plus .github/workflows/monitors-cron.yml as a backup, with `Authorization: Bearer $CRON_SECRET`.
  *
  * Each tick claims up to MONITOR_BATCH_SIZE due monitors. Claiming = moving
  * nextRunAt forward with a conditional update first, so two overlapping ticks
  * cannot run the same monitor twice.
  */
 function authorized(req: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const header = req.headers.get("authorization") ?? "";
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const actual = Buffer.from(header);
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
+  return isCronAuthorized(req.headers.get("authorization"), process.env.CRON_SECRET);
 }
 
 async function tick(req: Request) {

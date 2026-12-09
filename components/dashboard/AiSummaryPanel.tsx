@@ -115,7 +115,7 @@ export function AiSummaryPanel({
               <ul className="mt-1 space-y-1">
                 {(aiSummary.recommendedActions ?? aiSummary.recommendations)?.map(
                   (action, idx) => {
-                    const priority = getActionPriority(action);
+                    const priority = getActionPriority(action, primaryAIData?.riskLevel);
                     const priorityStyle = getPriorityStyle(priority);
                     return (
                       <li

@@ -203,7 +203,7 @@ Context:
 - p95 latency: ${ctx.loadMetrics.p95Ms}ms
 - Avg latency: ${ctx.loadMetrics.avgMs}ms
 - Representative status code: ${ctx.statusCode}
-- Historical average latency: ${ctx.historicalAvgLatency.toFixed(2)}ms
+- Historical average latency: ${ctx.historicalAvgLatency > 0 ? `${ctx.historicalAvgLatency.toFixed(2)}ms` : "none (no earlier runs for this endpoint)"}
 - Response content-type: ${ctx.contentType || "unknown"}
 - Response snippet: ${ctx.snippet || "N/A"}
 

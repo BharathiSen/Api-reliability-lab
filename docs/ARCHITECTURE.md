@@ -21,7 +21,7 @@ flowchart LR
   subgraph Clients
     B[Browser dashboard]
     K[API client<br/>Bearer key]
-    GH[GitHub Actions cron<br/>every 15 min]
+    GH[cron-job.org<br/>every 15 min]
   end
 
   subgraph App["Next.js app (Vercel / Docker)"]
@@ -94,7 +94,7 @@ shows 7-day uptime, p95 and a latency sparkline per monitor.
 
 ```mermaid
 flowchart TD
-  A[GitHub Actions<br/>*/15 * * * *] -->|POST + Bearer CRON_SECRET| B["/api/cron/monitors"]
+  A[cron-job.org<br/>every 15 min] -->|POST + Bearer CRON_SECRET| B["/api/cron/monitors"]
   B --> C{"constant-time<br/>secret check"}
   C -- no --> X[401]
   C -- yes --> D["SELECT due monitors<br/>enabled AND nextRunAt ≤ now<br/>LIMIT 10"]
@@ -106,7 +106,10 @@ flowchart TD
 
 Design notes:
 
-- **Why GitHub Actions and not Vercel Cron?** Vercel Hobby crons run at most
+- **Why an external cron?** GitHub Actions schedules were tried first, but on a
+  free repo they fired every 11–14 hours instead of every 15 minutes, so
+  cron-job.org is the primary trigger and the GitHub workflow is a backup.
+- **Why not Vercel Cron?** Vercel Hobby crons run at most
   once a day. The route also accepts `GET`, so a Vercel cron (or any external
   scheduler) can call it on paid plans.
 - **Idempotent claiming.** The conditional `updateMany` is an optimistic lock:

@@ -1,7 +1,8 @@
 name: Scheduled monitors
 
-# Vercel Hobby cron jobs run at most once a day, so the 15-minute scheduler
-# tick lives here. Set repo secrets APP_URL (e.g. https://apireliabilitylab.vercel.app)
+# BACKUP scheduler. The primary 15-minute trigger is cron-job.org, because
+# GitHub delays free scheduled runs by hours. Calling the tick twice is safe.
+# Also handy as a manual "Run workflow" button. Set repo secrets APP_URL (e.g. https://apireliabilitylab.vercel.app)
 # and CRON_SECRET (same value as the app's CRON_SECRET env var).
 on:
   schedule:

@@ -3,7 +3,7 @@ import { httpMethodSchema } from "@/lib/probeOptions";
 
 /**
  * Allowed check intervals (minutes). 15 min is the floor because the scheduler
- * (GitHub Actions cron → /api/cron/monitors) fires every 15 minutes.
+ * (cron-job.org → /api/cron/monitors) fires every 15 minutes.
  */
 export const MONITOR_INTERVALS = [15, 60, 360, 1440] as const;
 export type MonitorInterval = (typeof MONITOR_INTERVALS)[number];

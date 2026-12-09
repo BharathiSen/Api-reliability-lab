@@ -14,7 +14,7 @@
 | | |
 |---|---|
 | **What** | Multi-tenant SaaS: projects → probes (1–20 concurrent GET/POST) → live SSE stream → history, p50/p95/error % → risk analysis → scheduled monitoring |
-| **Stack** | Next.js 14 (App Router) · TypeScript · PostgreSQL + Prisma · Redis · NextAuth · Vercel AI SDK + Zod · Docker · GitHub Actions |
+| **Stack** | Next.js 14 (App Router) · TypeScript · PostgreSQL + Prisma · Redis · NextAuth · Vercel AI SDK + Zod · Docker · GitHub Actions · cron-job.org |
 | **Measured** | Rate limiter admitted **exactly 10 of 50** simultaneous requests (Free plan); **~37 ms** platform overhead per probe (p50); scheduler ran 3 due monitors in **0.4 s** with **0** double-runs on an overlapping tick ([details](#measured-performance)) |
 | **Security** | SSRF guard (DNS → public IPs only), tenant ownership checks, SHA-256-hashed API keys, auth middleware, constant-time cron secret |
 | **Quality** | 39 unit tests (Vitest) + 7 e2e smoke tests (Playwright) · lint, type-check and production build in CI |
@@ -35,7 +35,7 @@
 flowchart LR
   B[Browser] --> MW[Auth middleware]
   K[API client] --> SIM["/api/simulate"]
-  GH[GitHub Actions<br/>every 15 min] --> CRON["/api/cron/monitors"]
+  GH[cron-job.org<br/>every 15 min] --> CRON["/api/cron/monitors"]
   MW --> SSE["/api/simulate/stream<br/>(SSE)"]
   MW --> MON["/api/monitors"]
   MW --> EVAL["/api/eval/risk-agreement"]
@@ -98,7 +98,7 @@ The gap is mostly one pattern: the rules called 28 scenarios `CRITICAL` and the 
 | Auth | NextAuth credentials + JWT, custom `middleware.ts`, hashed API keys |
 | AI | Vercel AI SDK, Groq `openai/gpt-oss-120b` (default) or OpenAI `gpt-4o-mini`, Zod-structured output, Redis-cached |
 | UI | Tailwind, Recharts, Framer Motion |
-| Ops | Docker (standalone output), Docker Compose, GitHub Actions (CI + scheduler), Sentry (opt-in), Resend, Razorpay |
+| Ops | Docker (standalone output), Docker Compose, GitHub Actions (CI + backup scheduler), cron-job.org (scheduler), Sentry (opt-in), Resend, Razorpay |
 | Tests | Vitest (unit), Playwright (e2e smoke), a dependency-free load-test script |
 
 ## Run locally
@@ -132,7 +132,9 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/c
 
 1. Set `CRON_SECRET` in the app's environment (Vercel → Settings → Environment Variables).
 2. Add the repository secrets `APP_URL` (for example `https://apireliabilitylab.vercel.app`) and `CRON_SECRET` with the same value.
-3. `.github/workflows/monitors-cron.yml` then calls the tick every 15 minutes. Without the secrets it skips cleanly.
+3. Create a free [cron-job.org](https://cron-job.org) job: URL `https://<your-app>/api/cron/monitors`, method `POST`, every 15 minutes, header `Authorization: Bearer <CRON_SECRET>`.
+
+`.github/workflows/monitors-cron.yml` stays as a backup and a manual **Run workflow** button. GitHub delays free scheduled jobs by hours, so it isn't the primary scheduler. Both can call the tick safely: the claim step stops a monitor from running twice.
 
 ## Project structure
 
@@ -149,7 +151,7 @@ docs/           architecture, load-test report, AI eval
 ## Honest scope
 
 - This is a **probe and monitoring** tool, not a chaos or fault-injection tool and not a large-scale load generator. Concurrency is capped at 20 per run.
-- Monitoring granularity is 15 minutes, set by the GitHub Actions scheduler.
+- Monitoring granularity is 15 minutes, set by the external scheduler (cron-job.org).
 - The AI eval measures **agreement between two raters**. It makes no claim that either rater is correct.
 
 **Next up:** OAuth sign-in, alerting when a monitor goes down (email/webhook), and history pagination.
