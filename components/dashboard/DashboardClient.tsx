@@ -309,6 +309,37 @@ export default function DashboardClient({
     }
   };
 
+  // Each project gets its own clean probe form: start from that project's most
+  // recent target (or the httpbin default for a new project), never from
+  // whatever the previously opened project left behind.
+  const resetProbeForm = (project: Project | null) => {
+    const latest = project?.simulations?.length
+      ? project.simulations
+          .slice()
+          .sort(
+            (a, b) =>
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+          )[0]
+      : null;
+    const lastMethod = latest?.loadMetrics?.method === "POST" ? "POST" : "GET";
+    setEndpoint(
+      latest?.endpoint ?? (lastMethod === "POST" ? HTTPBIN_POST : HTTPBIN_GET),
+    );
+    setMethod(lastMethod);
+    setConcurrency(latest?.loadMetrics?.concurrency ?? 1);
+    setHeaderKey("");
+    setHeaderValue("");
+    setRequestBody("");
+    setAiPrompt("");
+    setGeneratedConfig(null);
+    setSimulationResult(null);
+    setLiveLoadMetrics(null);
+    setStatusMessage("");
+    setSimulationProgress(0);
+    setLiveLatency(0);
+    setAiSummary(null);
+  };
+
   const createProject = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = newProjectName.trim();
@@ -358,6 +389,7 @@ export default function DashboardClient({
 
       setProjects((prev) => mergeProjectIntoList(prev, createdProject));
       setSelectedProject(createdProject);
+      resetProbeForm(createdProject);
       setNewProjectName("");
       toast.success("Project created successfully.");
 
@@ -696,6 +728,12 @@ export default function DashboardClient({
     const suggestedConcurrency =
       promptLower.includes("spike") || promptLower.includes("heavy") ? 10 : 3;
 
+    // If the note names a URL, make it the probe target so the old default
+    // path (e.g. httpbin's /get) is not left glued to a new domain.
+    const urlInPrompt = aiPrompt.match(/https?:\/\/[^\s"'<>]+/i)?.[0];
+    if (urlInPrompt) setEndpoint(urlInPrompt);
+    setConcurrency(suggestedConcurrency);
+
     setGeneratedConfig({
       concurrency: suggestedConcurrency,
       description: `Suggested probe notes: try about ${suggestedConcurrency} concurrent ${method} requests and watch latency trends. (This helper does not inject failures — probes are real HTTP requests.)`,
@@ -856,9 +894,8 @@ export default function DashboardClient({
               onNewProjectNameChange={setNewProjectName}
               onCreateProject={createProject}
               onSelectProject={(p) => {
+                if (p.id !== selectedProject?.id) resetProbeForm(p);
                 setSelectedProject(p);
-                setSimulationResult(null);
-                setLiveLoadMetrics(null);
               }}
               onToggleProjectMenu={(id) =>
                 setProjectMenuOpen((prev) => (prev === id ? null : id))
