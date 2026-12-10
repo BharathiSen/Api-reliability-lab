@@ -17,7 +17,7 @@
 | **Stack** | Next.js 14 (App Router) · TypeScript · PostgreSQL + Prisma · Redis · NextAuth · Vercel AI SDK + Zod · Docker · GitHub Actions · cron-job.org |
 | **Measured** | Rate limiter admitted **exactly 10 of 50** simultaneous requests (Free plan); **~37 ms** platform overhead per probe (p50); scheduler ran 3 due monitors in **0.4 s** with **0** double-runs on an overlapping tick ([details](#measured-performance)) |
 | **Security** | SSRF guard (DNS → public IPs only), tenant ownership checks, SHA-256-hashed API keys, auth middleware, constant-time cron secret |
-| **Quality** | 39 unit tests (Vitest) + 7 e2e smoke tests (Playwright) · lint, type-check and production build in CI |
+| **Quality** | 43 unit tests (Vitest) + 7 e2e smoke tests (Playwright) · lint, type-check and production build in CI |
 
 ## Features
 
@@ -59,6 +59,8 @@ Three entry points (dashboard, API key, scheduler) share **one probe engine**, s
 3. **An honest LLM eval.** Training a model on labels the rules produced would only teach it to copy the rules. Instead, the app stores the LLM verdict and the rule verdict side by side and reports **chance-corrected agreement**. The offline script (`npm run eval:risk`) uses the *exact production prompt* on a fixed 48-scenario grid, so results are comparable after prompt changes.
 4. **Multi-tenancy by construction.** Every `projectId` and `monitorId` is resolved through the caller's user ID before use. API keys are stored as SHA-256 hashes, like passwords.
 5. **Measured, not claimed.** `npm run loadtest` reproduces every performance number in this README. While measuring, I found and fixed two bugs: the health endpoints were frozen at build time, and Sentry traced 100% of requests to a placeholder DSN.
+6. **Optional dependencies fail soft.** In production the Redis host disappeared, and each cache call retried for about 5 s and then threw, so creating a project returned 500 even though the database write had succeeded. `lib/redis.ts` now uses an 800 ms timeout, skips Redis for 30 s after a failure, and cache reads and writes never throw. Functions also moved to Singapore (`sin1`), next to the database.
+7. **Monitoring finds real behaviour.** A scheduled monitor on a free-tier Render app failed only on the first probe after the app had been idle: the cold start took longer than the 10 s probe timeout, and the next request answered in under a second. Repeated failures back the interval off, so the dashboard reports that pattern instead of hiding it.
 
 ## Measured performance
 
@@ -122,7 +124,7 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/c
 | Command | What it does |
 |---|---|
 | `npm run dev` / `build` / `start` | Develop, build, serve |
-| `npm test` | 39 unit tests (SSRF, ownership, auth, probe options, API keys, scheduling, agreement metrics, LLM provider selection) |
+| `npm test` | 43 unit tests (SSRF, ownership, auth, cron auth, probe options, API keys, scheduling, agreement metrics, LLM provider selection) |
 | `npm run test:e2e` | Playwright smoke tests |
 | `npm run lint` · `npx tsc --noEmit` | Lint and type-check |
 | `npm run loadtest` | Load test against a running server; writes `docs/loadtest/results.*` |
@@ -133,6 +135,9 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/c
 1. Set `CRON_SECRET` in the app's environment (Vercel → Settings → Environment Variables).
 2. Add the repository secrets `APP_URL` (for example `https://apireliabilitylab.vercel.app`) and `CRON_SECRET` with the same value.
 3. Create a free [cron-job.org](https://cron-job.org) job: URL `https://<your-app>/api/cron/monitors`, method `POST`, every 15 minutes, header `Authorization: Bearer <CRON_SECRET>`.
+4. Check the secret before testing the cron job: `curl -X POST -H "Authorization: Bearer <CRON_SECRET>" https://<your-app>/api/cron/monitors` should return `200` with `{"ranAt":...,"due":...}`.
+
+If the cron job gets `401`: redeploy after changing the variable, paste the secret instead of typing it, use exactly one space after `Bearer` and no quotes, and leave cron-job.org's *HTTP authentication* option off (it sends `Basic` auth). Pointing the job at `https://httpbin.org/anything` with a dummy header shows exactly what it sends.
 
 `.github/workflows/monitors-cron.yml` stays as a backup and a manual **Run workflow** button. GitHub delays free scheduled jobs by hours, so it isn't the primary scheduler. Both can call the tick safely: the claim step stops a monitor from running twice.
 
